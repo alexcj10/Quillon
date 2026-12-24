@@ -169,7 +169,7 @@ Quillon includes a global audio feedback system for a professional, tactile feel
 - **Export/Download**: Use the options menu on a note to download as TXT.
 
 ## 11. TECHNICAL ARCHITECTURE (About Pownin)
-- **Model**: Pownin uses **Llama 3.3** (via Groq API) for high-speed reasoning.
+- **Model**: Pownin uses **OpenAI GPT-OSS 120B** (\`openai/gpt-oss-120b\` via Groq API) for high-speed reasoning.
 - **RAG Engine**: Uses a Custom Vector Search + Keyword Hybrid system.
 - **Tech Stack**: Built with React, TypeScript, and IndexedDB for high-capacity local storage (limited only by device disk space).
 - **Indexing**: Notes are converted into Vector Embeddings to allow "Semantic Search" (matching meaning, not just words).

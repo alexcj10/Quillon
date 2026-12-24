@@ -6,6 +6,7 @@ import { buildEntityRegistry, EntityRegistry } from "./entityRegistry";
 import { validateResponse, formatCitations } from "./contextValidator";
 import { verifyContentLightweight, formatLightweightSources } from "./contentVerifier";
 import { correctLocally } from "./selfCorrection";
+import { GROQ_MODEL, requestGroqChat } from "./groqConfig";
 
 const GROQ_KEY = import.meta.env.VITE_GROQ_KEY;
 
@@ -233,12 +234,14 @@ export async function ragQuery(
     if (USE_COMPLEX_RAG && (history.length > 0 || normalizedQuestion.length > 10)) {
         plannerPromise = (async () => {
             try {
-                const plannerBody = {
-                    model: "llama-3.3-70b-versatile",
-                    messages: [
-                        {
-                            role: "system",
-                            content: `You are Pownin's reasoning engine (Nexus Core).
+                if (GROQ_KEY) {
+                    const res = await requestGroqChat({
+                        apiKey: GROQ_KEY,
+                        model: GROQ_MODEL,
+                        messages: [
+                            {
+                                role: "system",
+                                content: `You are Pownin's reasoning engine (Nexus Core).
                            Goal: Analyze the User's request.
                            Output: JSON object with:
                            - "queries": string[] (1-3 atomic string search queries)
@@ -252,24 +255,18 @@ export async function ragQuery(
                            4. **ORDINAL/POSITIONAL**: If user asks for "3rd method", "first step", "last item", set is_ordinal=true and search for the TOPIC (e.g., "methods of X", "steps for X").
                            5. **QUANTITY/LISTS**: If user asks for "3 methods" or "steps", include queries like "methods of X", "steps for X", "list of X".
                            6. If simple, Just output ["query"].`
-                        },
-                        ...history.slice(0, -1).slice(-3).map(m => ({
-                            role: m.role === 'ai' ? 'assistant' : 'user',
-                            content: m.content
-                        })),
-                        { role: "user", content: normalizedQuestion }
-                    ],
-                    response_format: { type: "json_object" }
-                };
-
-                if (GROQ_KEY) {
-                    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-                        method: "POST",
-                        headers: { "Authorization": `Bearer ${GROQ_KEY}`, "Content-Type": "application/json" },
-                        body: JSON.stringify(plannerBody)
+                            },
+                            ...history.slice(0, -1).slice(-3).map(m => ({
+                                role: m.role === 'ai' ? 'assistant' : 'user',
+                                content: m.content
+                            })),
+                            { role: "user", content: normalizedQuestion }
+                        ],
+                        jsonMode: true,
+                        maxCompletionTokens: 512,
+                        reasoningEffort: "low"
                     });
-                    const data = await res.json();
-                    const planRaw = data?.choices?.[0]?.message?.content;
+                    const planRaw = res.ok ? res.content : null;
                     if (planRaw) {
                         try {
                             const parsed = JSON.parse(planRaw);
@@ -284,7 +281,7 @@ export async function ragQuery(
                                 queries.push(parsed.hypothetical_answer);
                             }
                             return queries;
-                        } catch (e) {
+                        } catch {
                             return [planRaw.replace(/[\[\]"]/g, '')];
                         }
                     }
@@ -657,7 +654,7 @@ ${memoryNote.content}
     }
 
     // Dynamic Context Construction
-    const MAX_TOKENS = 4000; // REDUCED for Safety with 70b model
+    const MAX_TOKENS = 3200; // Sized to stay within Groq Free-tier 8,000 TPM with prompt + completion
     let currentTokens = 0;
     let isTruncated = false;
     const selectedNotes: string[] = [];
@@ -713,9 +710,7 @@ The notes below are "Page 2" (Fresh Results). Focus on answering with THESE new 
         content: msg.content
     }));
 
-    const body = {
-        model: "llama-3.3-70b-versatile",
-        messages: [
+    const mainMessages = [
             {
                 role: "system", content: `You are Pownin, an intelligent AI assistant developed by Quillon.
 You are now powered by Smart RAG 2.0.
@@ -860,8 +855,7 @@ Instructions:
             },
             ...historyMessages,
             { role: "user", content: finalQuestion }
-        ]
-    };
+        ];
 
     if (!GROQ_KEY) {
         console.error("Missing VITE_GROQ_KEY");
@@ -869,23 +863,20 @@ Instructions:
     }
 
     try {
-        const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-            method: "POST",
-            headers: {
-                "Authorization": `Bearer ${GROQ_KEY}`,
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify(body)
+        const res = await requestGroqChat({
+            apiKey: GROQ_KEY,
+            model: GROQ_MODEL,
+            messages: mainMessages,
+            maxCompletionTokens: 1536,
+            reasoningEffort: "low"
         });
 
-        const data = await res.json();
-
         if (!res.ok) {
-            console.error("Groq API Error:", data);
-            return `Error: ${data.error?.message || res.statusText}`;
+            console.error("Groq API Error:", res.errorMessage);
+            return `Error: ${res.errorMessage || res.statusText}`;
         }
 
-        const initialAnswer = data?.choices?.[0]?.message?.content ?? "No response from AI";
+        const initialAnswer = res.content ?? "No response from AI";
         if (!initialAnswer || initialAnswer.startsWith("Error")) return initialAnswer;
 
         // --- 4.5. SELF-CORRECTING VALIDATION LAYER ---
@@ -961,8 +952,9 @@ Instructions:
         // --- 5. REFLECTION CORE (The Mirror) ---
         if (normalizedQuestion.length > 20) {
             try {
-                const reflectionBody = {
-                    model: "llama-3.3-70b-versatile",
+                const refRes = await requestGroqChat({
+                    apiKey: GROQ_KEY,
+                    model: GROQ_MODEL,
                     messages: [
                         {
                             role: "system",
@@ -975,22 +967,18 @@ Instructions:
                         },
                         { role: "user", content: `Question: ${finalQuestion}\n\nAnswer: ${initialAnswer}` }
                     ],
-                    response_format: { type: "json_object" }
-                };
-
-                const refRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-                    method: "POST",
-                    headers: { "Authorization": `Bearer ${GROQ_KEY}`, "Content-Type": "application/json" },
-                    body: JSON.stringify(reflectionBody)
+                    jsonMode: true,
+                    maxCompletionTokens: 256,
+                    reasoningEffort: "low"
                 });
-                const refData = await refRes.json();
-                const critiqueRaw = refData?.choices?.[0]?.message?.content;
+                const critiqueRaw = refRes.ok ? refRes.content : null;
 
                 if (critiqueRaw) {
                     const critique = JSON.parse(critiqueRaw);
                     if (critique.score < 85) {
-                        const rewriteBody = {
-                            model: "llama-3.3-70b-versatile",
+                        const rwRes = await requestGroqChat({
+                            apiKey: GROQ_KEY,
+                            model: GROQ_MODEL,
                             messages: [
                                 {
                                     role: "system",
@@ -1000,15 +988,11 @@ Instructions:
                                     Rewrite the answer to be perfect. Use the same Context.`
                                 },
                                 { role: "user", content: `Context: ${context}\n\nOriginal Question: ${finalQuestion}\n\nBetter Answer:` }
-                            ]
-                        };
-                        const rwRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-                            method: "POST",
-                            headers: { "Authorization": `Bearer ${GROQ_KEY}`, "Content-Type": "application/json" },
-                            body: JSON.stringify(rewriteBody)
+                            ],
+                            maxCompletionTokens: 1536,
+                            reasoningEffort: "low"
                         });
-                        const rwData = await rwRes.json();
-                        return rwData?.choices?.[0]?.message?.content ?? initialAnswer;
+                        return rwRes.ok && rwRes.content ? rwRes.content : initialAnswer;
                     }
                 }
             } catch (e) {
@@ -1028,8 +1012,9 @@ Instructions:
 async function expandQuery(originalQuery: string): Promise<string[]> {
     if (!GROQ_KEY) return [];
     try {
-        const body = {
-            model: "llama-3.3-70b-versatile",
+        const res = await requestGroqChat({
+            apiKey: GROQ_KEY,
+            model: GROQ_MODEL,
             messages: [
                 {
                     role: "system",
@@ -1043,18 +1028,14 @@ async function expandQuery(originalQuery: string): Promise<string[]> {
                 },
                 { role: "user", content: originalQuery }
             ],
-            response_format: { type: "json_object" }
-        };
-        const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-            method: "POST",
-            headers: { "Authorization": `Bearer ${GROQ_KEY}`, "Content-Type": "application/json" },
-            body: JSON.stringify(body)
+            jsonMode: true,
+            maxCompletionTokens: 256,
+            reasoningEffort: "low"
         });
-        const data = await res.json();
-        const parsed = JSON.parse(data.choices[0].message.content);
+        if (!res.ok || !res.content) return [];
+        const parsed = JSON.parse(res.content);
         return parsed.queries || [];
-    } catch (e) {
-        // console.warn("Expansion failed", e);
+    } catch {
         return [];
     }
 }
@@ -1068,8 +1049,9 @@ async function rerankNotes(query: string, candidates: Note[]): Promise<Note[]> {
     ).join("\n\n");
 
     try {
-        const body = {
-            model: "llama-3.3-70b-versatile",
+        const res = await requestGroqChat({
+            apiKey: GROQ_KEY,
+            model: GROQ_MODEL,
             messages: [
                 {
                     role: "system",
@@ -1088,21 +1070,16 @@ async function rerankNotes(query: string, candidates: Note[]): Promise<Note[]> {
                 },
                 { role: "user", content: `Query: ${query}\n\nCandidates:\n${candidateText}` }
             ],
-            response_format: { type: "json_object" }
-        };
-
-        const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-            method: "POST",
-            headers: { "Authorization": `Bearer ${GROQ_KEY}`, "Content-Type": "application/json" },
-            body: JSON.stringify(body)
+            jsonMode: true,
+            maxCompletionTokens: 256,
+            reasoningEffort: "low"
         });
-        const data = await res.json();
-        const parsed = JSON.parse(data.choices[0].message.content);
+        if (!res.ok || !res.content) return candidates;
+        const parsed = JSON.parse(res.content);
         const relevantIndices: number[] = parsed.relevant_ids || [];
 
         return relevantIndices.map(idx => candidates[idx]).filter(n => n !== undefined);
-    } catch (e) {
-        // console.warn("Reranking failed", e);
+    } catch {
         return candidates; // Fallback to original order
     }
 }

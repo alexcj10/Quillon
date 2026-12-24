@@ -312,7 +312,7 @@ Quillon features a global, real-time audio feedback system for a more tactile ex
 | Category  | Technology |
 |-----------|------------|
 | **Frontend** | Vite, React, TypeScript |
-| **AI / RAG** | **Pownin Core** (Custom 5-Stage RAG Pipeline), Llama-3, Groq SDK |
+| **AI / RAG** | **Pownin Core** (Custom 5-Stage RAG Pipeline), OpenAI GPT-OSS 120B, Groq API |
 | **3D Graphics** | Three.js (for Energy Sphere animation) |
 | **Animations** | Framer Motion |
 | **Styling**  | CSS Modules, Tailwind |

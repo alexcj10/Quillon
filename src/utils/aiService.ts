@@ -1,4 +1,6 @@
 
+import { GROQ_MODEL, requestGroqChat } from "./groqConfig";
+
 const GROQ_KEY = import.meta.env.VITE_PAI_KEY || import.meta.env.VITE_GROQ_KEY;
 
 export async function askPowninAI(query: string, mode: 'markdown' | 'text' = 'markdown'): Promise<string> {
@@ -9,8 +11,13 @@ export async function askPowninAI(query: string, mode: 'markdown' | 'text' = 'ma
         : "You are Pownin, a helpful AI assistant for the Quillon note-taking app. Provide IN-DEPTH, COMPREHENSIVE knowledge about the user's query. Explain concepts fully. ALWAYS start your response with a clear, big title (use # Header 1) that matches the query topic (e.g., '# Long Short-Term Memory (LSTM)' or '# Artificial Neural Network'). Follow it with a detailed explanation.";
 
     try {
-        const body = {
-            model: "llama-3.3-70b-versatile",
+        if (!GROQ_KEY) {
+            return "Error: No API key found. Please add VITE_PAI_KEY to your .env file.";
+        }
+
+        const res = await requestGroqChat({
+            apiKey: GROQ_KEY,
+            model: GROQ_MODEL,
             messages: [
                 {
                     role: "system",
@@ -19,29 +26,15 @@ export async function askPowninAI(query: string, mode: 'markdown' | 'text' = 'ma
                 { role: "user", content: query }
             ],
             temperature: 0.7,
-            max_tokens: 1024
-        };
-
-        if (!GROQ_KEY) {
-            return "Error: No API key found. Please add VITE_PAI_KEY to your .env file.";
-        }
-
-        const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-            method: "POST",
-            headers: {
-                "Authorization": `Bearer ${GROQ_KEY}`,
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify(body)
+            maxCompletionTokens: 2048,
+            reasoningEffort: "low"
         });
 
         if (!res.ok) {
-            const errorData = await res.json();
-            throw new Error(errorData.error?.message || `API error: ${res.status}`);
+            throw new Error(res.errorMessage || `API error: ${res.status}`);
         }
 
-        const data = await res.json();
-        let content = data?.choices?.[0]?.message?.content || "No response received from AI.";
+        let content = res.content || "No response received from AI.";
 
         if (mode === 'text') {
             // Remove excessive markdown headers and bolding that might leak
@@ -51,8 +44,9 @@ export async function askPowninAI(query: string, mode: 'markdown' | 'text' = 'ma
         }
 
         return content;
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error('Pownin AI error:', error);
-        return `Error: ${error.message || "Network error or lookup failed."}`;
+        const message = error instanceof Error ? error.message : "Network error or lookup failed.";
+        return `Error: ${message}`;
     }
 }

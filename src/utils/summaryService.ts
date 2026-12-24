@@ -1,4 +1,6 @@
 
+import { GROQ_MODEL, requestGroqChat } from "./groqConfig";
+
 // Initialize keys with strict priority for the "New" Summary Key
 const getApiKey = () => {
     const summaryKey = import.meta.env.VITE_SUMMARY_KEY;
@@ -18,18 +20,13 @@ async function callGroq(messages: { role: string, content: string }[], maxTokens
     const apiKey = getApiKey();
 
     try {
-        const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-            method: "POST",
-            headers: {
-                "Authorization": `Bearer ${apiKey}`,
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                messages,
-                model: "llama-3.3-70b-versatile",
-                temperature,
-                max_tokens: maxTokens,
-            })
+        const res = await requestGroqChat({
+            apiKey,
+            model: GROQ_MODEL,
+            messages,
+            temperature,
+            maxCompletionTokens: Math.max(maxTokens, 1536),
+            reasoningEffort: "low"
         });
 
         if (!res.ok) {
@@ -39,15 +36,14 @@ async function callGroq(messages: { role: string, content: string }[], maxTokens
             return "ERROR: System error.";
         }
 
-        const data = await res.json();
-        const content = data?.choices?.[0]?.message?.content;
+        const content = res.content;
 
         if (!content || content.toLowerCase().includes("error:")) {
             return "ERROR: Failed. Try again.";
         }
 
         return content;
-    } catch (error) {
+    } catch {
         return "ERROR: Connection failed.";
     }
 }
