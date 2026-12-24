@@ -2,7 +2,9 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useRef } from 'react';
 import { Check, Copy, LucideIcon } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { useState } from 'react';
+import { markdownTableComponents } from './markdownComponents';
 
 import powninLogo from '../assets/pownin.png';
 
@@ -54,7 +56,7 @@ export function AIResultPopup({
             >
                 <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden flex flex-col max-h-[400px]">
                     {/* Header */}
-                    <div className="px-4 py-2 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between bg-gray-50/50 dark:bg-gray-900/50">
+                    <div className="px-4 py-2 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between bg-gray-50/50 dark:bg-gray-900/50 shrink-0">
                         <div className="flex items-center gap-2">
                             {LogoIcon ? (
                                 <LogoIcon className="w-5 h-5 text-blue-500 animate-pulse" />
@@ -77,7 +79,7 @@ export function AIResultPopup({
                     {/* Content Area */}
                     <div
                         ref={scrollRef}
-                        className="p-4 overflow-y-auto custom-scrollbar prose prose-sm dark:prose-invert max-w-none"
+                        className="flex-1 min-h-0 p-4 overflow-y-auto overflow-x-hidden custom-scrollbar prose prose-sm dark:prose-invert max-w-none"
                     >
                         {isLoading ? (
                             <div className="flex flex-col gap-3 py-4">
@@ -86,8 +88,27 @@ export function AIResultPopup({
                                 <div className="h-4 bg-gray-100 dark:bg-gray-700 rounded w-2/3 animate-pulse" />
                             </div>
                         ) : result ? (
-                            <div className="text-gray-800 dark:text-gray-200 leading-relaxed">
-                                <ReactMarkdown>{result}</ReactMarkdown>
+                            <div className="text-gray-800 dark:text-gray-200 leading-relaxed min-w-0 break-words [overflow-wrap:anywhere]">
+                                <ReactMarkdown
+                                    remarkPlugins={[remarkGfm]}
+                                    components={{
+                                        ...markdownTableComponents,
+                                        pre: ({ node: _node, ...props }) => (
+                                            <pre
+                                                className="my-3 max-w-full overflow-x-auto rounded-lg bg-gray-900 dark:bg-gray-950 p-3 text-xs font-mono text-gray-100 border border-gray-200 dark:border-gray-700 whitespace-pre-wrap break-words custom-scrollbar [&>code]:bg-transparent [&>code]:border-0 [&>code]:p-0 [&>code]:text-inherit"
+                                                {...props}
+                                            />
+                                        ),
+                                        code: ({ node: _node, ...props }) => (
+                                            <code
+                                                className="break-words [overflow-wrap:anywhere]"
+                                                {...props}
+                                            />
+                                        ),
+                                    }}
+                                >
+                                    {result}
+                                </ReactMarkdown>
                             </div>
                         ) : (
                             <div className="text-gray-400 italic text-sm py-4">
@@ -97,7 +118,7 @@ export function AIResultPopup({
                     </div>
 
                     {/* Footer */}
-                    <div className="px-4 py-1.5 bg-gray-50/30 dark:bg-black/10 border-t border-gray-100 dark:border-gray-700 flex items-center justify-between">
+                    <div className="px-4 py-1.5 bg-gray-50/30 dark:bg-gray-900/40 border-t border-gray-100 dark:border-gray-700 flex items-center justify-between shrink-0">
                         <span className="text-[9px] text-gray-400 truncate max-w-[80%]">Query: {query}</span>
                         <div className="h-1 w-1 rounded-full bg-gray-300 dark:bg-gray-600" />
                     </div>

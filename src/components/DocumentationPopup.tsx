@@ -1,5 +1,7 @@
 import { useRef, useEffect, useState, useMemo } from 'react';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import { markdownTableComponents } from './markdownComponents';
 import { X, Search } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -597,18 +599,9 @@ Quickly access this documentation popup directly from the search bar.
                   [&>h2:first-of-type]:mt-0 [&>h2:first-of-type]:pt-0
                 ">
                                     <ReactMarkdown
+                                        remarkPlugins={[remarkGfm]}
                                         components={{
-                                            table: ({ node, ...props }) => (
-                                                <div className="overflow-x-auto my-6 rounded-lg border border-gray-200 dark:border-gray-700">
-                                                    <table {...props} className="min-w-full divide-y divide-gray-200 dark:divide-gray-700 bg-white dark:bg-gray-800" />
-                                                </div>
-                                            ),
-                                            th: ({ node, ...props }) => (
-                                                <th {...props} className="px-4 py-3 bg-gray-50 dark:bg-gray-800/80 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider" />
-                                            ),
-                                            td: ({ node, ...props }) => (
-                                                <td {...props} className="px-4 py-3 whitespace-nowrap text-sm text-gray-600 dark:text-gray-300 border-t border-gray-100 dark:border-gray-800 first:border-t-0" />
-                                            ),
+                                            ...markdownTableComponents,
                                             // Allow html in markdown
                                             div: ({ node, ...props }) => <div {...props} />,
                                             img: ({ node, ...props }) => <img {...props} className="w-full rounded-xl mb-6 shadow-sm" />,

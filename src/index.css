@@ -6,8 +6,14 @@
 @layer base {
 
   /* ROOT FIX (VERY IMPORTANT) */
+  /* Explicitly match html.dark since Tailwind's dark: variant compiles to :is(.dark *) */
   html {
-    @apply bg-gray-100 dark:bg-gray-950;
+    @apply bg-gray-100;
+    overflow-x: clip;
+  }
+
+  html.dark {
+    @apply bg-gray-900;
   }
   
   @media (max-width: 375px) {
@@ -19,12 +25,11 @@
   body {
     @apply antialiased;
 
-    /* Allow browser to manage scroll normally */
-    overflow-y: auto;
+    /* Keep root scrolling on html/viewport without cutting off dark background below 100vh */
+    min-height: 100vh;
+    overflow-x: clip;
 
-    overflow-x: hidden;
-
-    @apply text-black dark:text-white bg-gray-100 dark:bg-gray-950;
+    @apply text-black dark:text-white bg-gray-100 dark:bg-gray-900;
   }
 
   /* Modern thin scrollbar for all screen sizes */

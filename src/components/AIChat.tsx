@@ -2,8 +2,10 @@
 import { useState, useRef, useEffect } from "react";
 import { X, Send, Loader2, History, Plus, MessageSquare, Trash2, Edit2, Check } from "lucide-react";
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import { hasCodeLanguageClass, markdownTableComponents } from './markdownComponents';
 import { AnimatePresence, motion } from "framer-motion";
 import powninLogo from "../assets/pownin.png";
 import { useAIChat } from "../hooks/useAIChat";
@@ -288,41 +290,55 @@ export default function AIChat({ onClose }: AIChatProps) {
                                 initial={{ opacity: 0, x: -20 }}
                                 animate={{ opacity: 1, x: 0 }}
                                 exit={{ opacity: 0, x: 20 }}
-                                className="flex flex-col h-full overflow-hidden"
+                                className="flex flex-col h-full w-full min-w-0 overflow-hidden"
                             >
-                                <div className="ai-chat-messages flex-1 overflow-y-auto p-3 md:p-4 space-y-3 md:space-y-4 bg-gray-50 dark:bg-gray-950/50">
+                                <div className="ai-chat-messages flex-1 overflow-y-auto overflow-x-hidden p-3 md:p-4 space-y-3 md:space-y-4 bg-gray-50 dark:bg-gray-950/50">
                                     {messages.map((msg, i) => (
                                         <div
                                             key={msg.id || i}
-                                            className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                                            className={`flex min-w-0 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
                                         >
                                             <div
-                                                className={`max-w-[85%] md:max-w-[80%] rounded-2xl px-3 md:px-4 py-2 md:py-2.5 text-[15px] leading-relaxed shadow-sm break-words ${msg.role === 'user'
+                                                className={`min-w-0 max-w-[85%] md:max-w-[80%] rounded-2xl px-3 md:px-4 py-2 md:py-2.5 text-[15px] leading-relaxed shadow-sm overflow-hidden break-words [overflow-wrap:anywhere] ${msg.role === 'user'
                                                     ? 'bg-purple-600 text-white rounded-br-none'
                                                     : 'bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200 border border-gray-100 dark:border-gray-700 rounded-bl-none'
                                                     }`}
                                             >
                                                 {msg.role === 'user' ? (
-                                                    <div className="whitespace-pre-wrap break-words">{msg.content}</div>
+                                                    <div className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{msg.content}</div>
                                                 ) : (
                                                     <ReactMarkdown
+                                                        remarkPlugins={[remarkGfm]}
                                                         components={{
-                                                            strong: ({ node, ...props }) => <strong className="font-bold text-gray-900 dark:text-gray-100" {...props} />,
-                                                            ul: ({ node, ...props }) => <ul className="list-disc list-outside ml-4 space-y-1 my-2" {...props} />,
-                                                            ol: ({ node, ...props }) => <ol className="list-decimal list-outside ml-4 space-y-1 my-2" {...props} />,
-                                                            li: ({ node, ...props }) => <li className="pl-1" {...props} />,
-                                                            p: ({ node, ...props }) => <p className="mb-3 last:mb-0 leading-relaxed" {...props} />,
-                                                            h1: ({ node, ...props }) => <h1 className="text-lg font-bold mt-4 mb-2 first:mt-0" {...props} />,
-                                                            h2: ({ node, ...props }) => <h2 className="text-base font-bold mt-3 mb-2" {...props} />,
-                                                            h3: ({ node, ...props }) => <h3 className="text-sm font-bold mt-2 mb-1" {...props} />,
-                                                            blockquote: ({ node, ...props }) => <blockquote className="border-l-4 border-purple-500/30 pl-3 italic my-3 text-gray-500 dark:text-gray-400" {...props} />,
-                                                            a: ({ node, ...props }) => <a className="text-purple-600 dark:text-purple-400 hover:underline break-all" target="_blank" rel="noopener noreferrer" {...props} />,
-                                                            code: ({ node, inline, className, children, ...props }: any) => {
+                                                            ...markdownTableComponents,
+                                                            strong: ({ node: _node, ...props }) => <strong className="font-bold text-gray-900 dark:text-gray-100" {...props} />,
+                                                            ul: ({ node: _node, ...props }) => <ul className="list-disc list-outside ml-4 space-y-1 my-2" {...props} />,
+                                                            ol: ({ node: _node, ...props }) => <ol className="list-decimal list-outside ml-4 space-y-1 my-2" {...props} />,
+                                                            li: ({ node: _node, ...props }) => <li className="pl-1" {...props} />,
+                                                            p: ({ node: _node, ...props }) => <p className="mb-3 last:mb-0 leading-relaxed" {...props} />,
+                                                            h1: ({ node: _node, ...props }) => <h1 className="text-lg font-bold mt-4 mb-2 first:mt-0" {...props} />,
+                                                            h2: ({ node: _node, ...props }) => <h2 className="text-base font-bold mt-3 mb-2" {...props} />,
+                                                            h3: ({ node: _node, ...props }) => <h3 className="text-sm font-bold mt-2 mb-1" {...props} />,
+                                                            blockquote: ({ node: _node, ...props }) => <blockquote className="border-l-4 border-purple-500/30 pl-3 italic my-3 text-gray-500 dark:text-gray-400" {...props} />,
+                                                            a: ({ node: _node, ...props }) => <a className="text-purple-600 dark:text-purple-400 hover:underline break-all" target="_blank" rel="noopener noreferrer" {...props} />,
+                                                            pre: ({ node, children, ...props }) => {
+                                                                if (hasCodeLanguageClass(node)) {
+                                                                    return <>{children}</>;
+                                                                }
+                                                                return (
+                                                                    <pre
+                                                                        className="my-3 w-full max-w-full overflow-x-auto rounded-lg bg-gray-100 dark:bg-gray-900/90 p-3 text-xs font-mono leading-relaxed text-gray-800 dark:text-gray-100 border border-gray-200 dark:border-gray-700 whitespace-pre-wrap break-words custom-scrollbar [&>code]:bg-transparent [&>code]:border-0 [&>code]:p-0 [&>code]:text-inherit [&>code]:rounded-none"
+                                                                        {...props}
+                                                                    >
+                                                                        {children}
+                                                                    </pre>
+                                                                );
+                                                            },
+                                                            code: ({ node: _node, className, children, ...props }) => {
                                                                 const match = /language-(\w+)/.exec(className || '');
-                                                                return !inline && match ? (
-                                                                    <div className="rounded-lg overflow-hidden my-3 shadow-sm border border-gray-200 dark:border-gray-700">
+                                                                return match ? (
+                                                                    <div className="my-3 w-full max-w-full overflow-x-auto rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 custom-scrollbar">
                                                                         <SyntaxHighlighter
-                                                                            {...props}
                                                                             style={vscDarkPlus}
                                                                             language={match[1]}
                                                                             PreTag="div"
@@ -338,10 +354,13 @@ export default function AIChat({ onClose }: AIChatProps) {
                                                                         </SyntaxHighlighter>
                                                                     </div>
                                                                 ) : (
-                                                                    <code className="bg-gray-100 dark:bg-gray-700/50 px-1.5 py-0.5 rounded text-xs font-mono text-purple-600 dark:text-purple-400 border border-gray-200 dark:border-gray-700" {...props}>
+                                                                    <code
+                                                                        className="bg-gray-100 dark:bg-gray-700/50 px-1.5 py-0.5 rounded text-xs font-mono text-purple-600 dark:text-purple-400 border border-gray-200 dark:border-gray-700 break-words [overflow-wrap:anywhere]"
+                                                                        {...props}
+                                                                    >
                                                                         {children}
                                                                     </code>
-                                                                )
+                                                                );
                                                             },
                                                         }}
                                                     >
